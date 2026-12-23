@@ -43,7 +43,7 @@ test('recording overlay waits for readiness, stays above windows and never takes
   assert.ok(w.bounds.x >= 1000 && w.bounds.x < 2200);
 });
 
-test('stop indication persists during recognition, ready hides later, new recording cancels timer', () => {
+test('stop indication persists during recognition and a new recording cancels result expiry', () => {
   const s = setup();
   s.overlay.update('RECORDING');
   const w = s.windows[0];
@@ -58,16 +58,31 @@ test('stop indication persists during recognition, ready hides later, new record
   assert.equal(w.sent.at(-1)[1].status, 'RECORDING');
   s.overlay.update('ERROR');
   [...s.timers.values()][0]();
-  assert.equal(w.hidden, 1);
-  s.overlay.dispose();
   assert.equal(w.destroyed, true);
 });
 
-test('expired result does not reappear when the overlay finishes loading late', () => {
+test('expired result releases its window and a late ready event cannot show a replacement', () => {
   const s = setup();
   s.overlay.update('COMPLETED');
   const w = s.windows[0];
   [...s.timers.values()][0]();
+  assert.equal(w.destroyed, true);
+  s.overlay.update('RECORDING');
+  const next = s.windows[1];
   w.emit('ready-to-show');
   assert.equal(w.shown, 0);
+  assert.equal(next.shown, 0);
+  next.emit('ready-to-show');
+  assert.equal(next.shown, 1);
+  assert.equal(next.sent.at(-1)[1].status, 'RECORDING');
+});
+
+test('idle releases the overlay window instead of keeping a hidden renderer', () => {
+  const s = setup();
+  s.overlay.update('RECORDING');
+  const w = s.windows[0];
+  w.emit('ready-to-show');
+  s.overlay.update('IDLE');
+  assert.equal(w.destroyed, true);
+  assert.equal(s.timers.size, 0);
 });

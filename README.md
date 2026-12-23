@@ -93,8 +93,13 @@ npm run dev                    # Vite
 npm run electron:dev           # dev-режим Electron + Vite
 npm run build                  # сборка frontend
 npm run dist                   # desktop-сборка через electron-builder
+npm run dist:zip               # Windows x64 ZIP без установки и публикации
 npm run electron:release:check # smoke-проверка релизного контура
 ```
+
+### ZIP-версия для Windows x64
+
+Распакуйте архив целиком и запустите `Voice Scribe.exe`. Сборка ZIP командой `npm run dist:zip` сохраняется в `release/zip/` и не публикуется автоматически. Настройки и история остаются в профиле пользователя Windows. Для обновления выйдите из приложения через трей и распакуйте новый архив в отдельную папку.
 
 ## Переменные окружения
 

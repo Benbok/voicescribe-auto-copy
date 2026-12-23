@@ -1,4 +1,5 @@
 let current = { status: 'IDLE', startedAt: 0 };
+let timer = null;
 const labels = {
   RECORDING: ['Идёт запись', 'Микрофон включён'],
   PROCESSING: ['Запись закончена', 'Распознаю речь…'],
@@ -17,5 +18,10 @@ window.recordingOverlay.onState(state => {
   document.getElementById('title').textContent = labels[state.status][0];
   document.getElementById('subtitle').textContent = labels[state.status][1];
   updateTimer();
+  if (state.status === 'RECORDING') {
+    if (timer === null) timer = setInterval(updateTimer, 250);
+  } else if (timer !== null) {
+    clearInterval(timer);
+    timer = null;
+  }
 });
-setInterval(updateTimer, 250);

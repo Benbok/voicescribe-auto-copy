@@ -10,6 +10,12 @@ function createRecordingOverlay({ BrowserWindow, screen, setTimer = setTimeout, 
   let timer = null;
   let disposed = false;
   const cancelHide = () => { if (timer !== null) clearTimer(timer); timer = null; };
+  function destroyWindow() {
+    const current = window;
+    window = null;
+    ready = false;
+    if (current && !current.isDestroyed()) current.destroy();
+  }
   function render() {
     if (!ready || !window || window.isDestroyed() || state.status === 'IDLE') return;
     window.webContents.send('overlay:state', state);
@@ -18,16 +24,20 @@ function createRecordingOverlay({ BrowserWindow, screen, setTimer = setTimeout, 
   function ensureWindow() {
     if (window && !window.isDestroyed()) return;
     ready = false;
-    window = new BrowserWindow({
+    const current = window = new BrowserWindow({
       width: WIDTH, height: HEIGHT, show: false, frame: false,
       transparent: true, resizable: false, movable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true,
       hasShadow: false, backgroundColor: '#00000000',
-      webPreferences: { preload: path.join(__dirname, 'overlay-preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false },
+      webPreferences: { preload: path.join(__dirname, 'overlay-preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true },
     });
     window.setAlwaysOnTop(true, 'screen-saver');
     window.setIgnoreMouseEvents(true);
-    window.once('ready-to-show', () => { ready = true; render(); });
+    window.once('ready-to-show', () => {
+      if (window !== current) return;
+      ready = true;
+      render();
+    });
     window.loadFile(path.join(__dirname, 'overlay.html'));
   }
   function position() {
@@ -41,18 +51,17 @@ function createRecordingOverlay({ BrowserWindow, screen, setTimer = setTimeout, 
       if (status === previous) return;
       state = { status, startedAt: status === 'RECORDING' ? Date.now() : state.startedAt };
       cancelHide();
-      if (status === 'IDLE') { if (window && !window.isDestroyed()) window.hide(); return; }
+      if (status === 'IDLE') { destroyWindow(); return; }
       ensureWindow();
       if (status === 'RECORDING' || !state.startedAt) position();
       render();
       if (status === 'COMPLETED' || status === 'ERROR') timer = setTimer(() => {
-        if (window && !window.isDestroyed()) window.hide();
-        // Prevent a delayed ready-to-show from reviving an expired message.
-        state = { ...state, status: 'IDLE' };
+        state = { status: 'IDLE', startedAt: 0 };
         timer = null;
+        destroyWindow();
       }, status === 'ERROR' ? 4500 : 2500);
     },
-    dispose() { disposed = true; cancelHide(); if (window && !window.isDestroyed()) window.destroy(); window = null; },
+    dispose() { disposed = true; cancelHide(); destroyWindow(); },
   };
 }
 

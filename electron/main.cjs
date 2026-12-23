@@ -27,7 +27,7 @@ const MINI_WINDOW_BOUNDS = {
 
 const UPDATER_CHANNEL = 'updater:state';
 const DEFAULT_GH_OWNER = 'Benbok';
-const DEFAULT_GH_REPO = 'ai-studio-audio-transcriber';
+const DEFAULT_GH_REPO = 'voicescribe-auto-copy';
 const DEFAULT_UPDATE_STATE = {
   status: 'idle',
   message: '',
@@ -38,6 +38,7 @@ const DEFAULT_UPDATE_STATE = {
 
 let updateState = { ...DEFAULT_UPDATE_STATE };
 let updaterConfigured = false;
+let updaterEnabled = false;
 
 function emitUpdaterState() {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -64,6 +65,15 @@ function configureAutoUpdater(envVars = {}) {
     return;
   }
 
+  // Windows ZIP builds have no installer update metadata.
+  if (process.platform === 'win32' && !fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
+    setUpdaterState({
+      status: 'disabled',
+      message: 'ZIP-версия обновляется вручную: распакуйте новый архив.',
+    });
+    return;
+  }
+
   const githubOwner = envVars.GH_OWNER || process.env.GH_OWNER || DEFAULT_GH_OWNER;
   const githubRepo = envVars.GH_REPO || process.env.GH_REPO || DEFAULT_GH_REPO;
   if (!githubOwner || !githubRepo) {
@@ -83,6 +93,7 @@ function configureAutoUpdater(envVars = {}) {
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
+  updaterEnabled = true;
 
   autoUpdater.on('checking-for-update', () => {
     setUpdaterState({
@@ -409,7 +420,7 @@ ipcMain.handle('updater:get-state', () => {
 });
 
 ipcMain.handle('updater:check-for-updates', async () => {
-  if (!app.isPackaged) {
+  if (!updaterEnabled) {
     return { ...updateState };
   }
 
@@ -426,7 +437,7 @@ ipcMain.handle('updater:check-for-updates', async () => {
 });
 
 ipcMain.handle('updater:download-update', async () => {
-  if (!app.isPackaged) {
+  if (!updaterEnabled) {
     return { ...updateState };
   }
 
@@ -443,7 +454,7 @@ ipcMain.handle('updater:download-update', async () => {
 });
 
 ipcMain.handle('updater:quit-and-install', () => {
-  if (app.isPackaged) {
+  if (updaterEnabled) {
     desktopControls.prepareQuit();
     autoUpdater.quitAndInstall();
   }

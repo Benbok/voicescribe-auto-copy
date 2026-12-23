@@ -666,7 +666,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                     </div>
                                     <button
                                         onClick={() => void onCheckUpdates()}
-                                        disabled={isCheckingUpdates}
+                                        disabled={isCheckingUpdates || updaterState.status === 'disabled'}
                                         className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all interactive flex items-center gap-1.5"
                                     >
                                         {isCheckingUpdates ? (
